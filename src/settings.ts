@@ -1,6 +1,6 @@
 import { IMPORT_TEXT } from './copy';
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { DEFAULT_OPTIONS, type ImportOptions } from './importer';
 import { PRO_UI } from './pro';
 import type JourneyImportPlugin from './main';
@@ -32,7 +32,7 @@ export class JourneyImportSettingTab extends PluginSettingTab {
 			{ name: IMPORT_TEXT.merge, desc: 'Append entries to YYYY-MM-DD.md in the note folder. Existing frontmatter stays in place.', control: { type: 'toggle', key: 'merge', defaultValue: false } },
 			{ name: IMPORT_TEXT.group, desc: 'Put notes under YYYY/MM within the note folder.', control: { type: 'toggle', key: 'group', defaultValue: false } },
 			{ name: IMPORT_TEXT.pattern, desc: 'Use {date}, {time} and {id}. Merge by date uses the date instead.', control: { type: 'text', key: 'pattern', defaultValue: DEFAULT_SETTINGS.pattern } },
-			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'journey-import', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 }
