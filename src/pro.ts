@@ -17,7 +17,7 @@ export const SPONSORS: SponsorsConfig = {
 
 export const PRO_UI = {
 	proSummary: 'Pro adds daily note merge, year and month folders, and a custom file name pattern.',
-	priceText: 'Sponsor $5 a month, or $15 once. When you have paid $15 in total, Pro stays on.',
+	priceText: 'Sponsor $29 once or $9 a month. When you have paid $29 in total, Pro stays on.',
 };
 
 /** First sentences of the Pro gates in the import window. proNotice adds the next step for this user. */
