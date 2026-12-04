@@ -165,4 +165,37 @@ describe('ZIP limits and Sponsors terms', () => {
 		expect(isPro()).toBe(false);
 		expect(SPONSORS).toMatchObject({ clientId: 'Ov23lic5UPGPZqhBlBGg', sponsorLogin: 'theluckystrike', minMonthlyUsd: 5, oneTimeUsd: 15, oneTimeMonths: 0, scope: 'read:user' });
 	});
+	it('handles UTF-8 BOM JSON entries, CRLF text, blank timezones, and Windows photo paths', () => {
+		const entry = {
+			id: '  win-entry  ',
+			date_journal: 1625133600000,
+			timezone: '   ',
+			text: 'Line one\r\nLine two\rLine three',
+			type: 'markdown',
+			tags: ['#', '  ', '##journal'],
+			photos: ['', '  photos\\pic.jpg  '],
+		};
+		const archive = readArchive({
+			'win.json': strToU8(`\uFEFF${JSON.stringify(entry)}`),
+			'photos/pic.jpg': new Uint8Array([1, 2, 3]),
+		});
+		expect(archive.warnings).toEqual([]);
+		expect(archive.entries).toHaveLength(1);
+		expect(archive.entries[0]!.id).toBe('win-entry');
+		expect(archive.entries[0]!.body).toBe('Line one\nLine two\nLine three');
+		expect(archive.entries[0]!.properties.timezone).toBe('UTC');
+		expect(archive.entries[0]!.properties.tags).toEqual(['journal']);
+		const plan = planImport(archive, DEFAULT_OPTIONS, [], false);
+		expect(plan.warnings).toEqual([]);
+		expect(plan.attachments).toHaveLength(1);
+		expect(plan.attachments[0]!.path).toBe('Journey/attachments/pic.jpg');
+	});
+	it('clears pro state and closes open modals on unload', () => {
+		const { plugin } = setup();
+		pro(true);
+		expect(isPro()).toBe(true);
+		plugin.onunload();
+		expect(isPro()).toBe(false);
+		expect(plugin.pro).toBeNull();
+	});
 });

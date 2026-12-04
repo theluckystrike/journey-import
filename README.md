@@ -88,7 +88,7 @@ The core features are free. Pro features need a GitHub Sponsors sponsorship of t
 
 [One payment turns on Pro in every NoteMods plugin](https://notemods.com/pro/).
 
-GitHub handles the payment. Sponsor at https://notemods.com/pro/go?p=journey-import&s=readme. You need no account for the free features. Pro needs the GitHub account that sponsors.
+GitHub handles the payment. Choose [$29 once on GitHub Sponsors](https://github.com/sponsors/theluckystrike/sponsorships?tier_id=690565&frequency=one-time) or [$9 a month on GitHub Sponsors](https://github.com/sponsors/theluckystrike/sponsorships?tier_id=690564&frequency=recurring), or open https://notemods.com/pro/go?p=journey-import&s=readme. You can also browse [NoteMods tools](https://notemods.com/tools/) and the [NoteMods starter vault](https://notemods.com/starter-vault/). You need no account for the free features. Pro needs the GitHub account that sponsors.
 
 Until you select "Sign in with GitHub" in the settings, Journey Diary Import makes no network requests. Sign in uses the GitHub device flow. Journey Diary Import sends its public client ID and the scope `read:user` to `https://github.com/login/device/code` and shows you a code. While you enter the code at https://github.com/login/device, it asks `https://github.com/login/oauth/access_token` every few seconds to check the sign-in status. The scope permits profile reads only. GitHub needs this access to show the sponsorship tier. It grants no repository scope and no write access.
 

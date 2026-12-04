@@ -13,11 +13,14 @@ export default class JourneyImportPlugin extends Plugin {
 	settings: JourneyImportSettings = { ...DEFAULT_SETTINGS };
 	pro: SponsorsManager | null = null;
 	private busy = false;
+	private unloaded = false;
 	private readonly modals = new Set<JourneyImportModal>();
 	async onload(): Promise<void> {
+		this.unloaded = false;
 		// First: "What's new" reads its state before the settings load (packages/hello). It does not wait.
 		setupHello(this, WHATS_NEW);
 		await this.loadSettings();
+		if (this.unloaded) return;
 		const pro = createGitHubSponsors(this.app, this.manifest.id, SPONSORS, this);
 		pro.init();
 		this.pro = pro;
@@ -27,11 +30,14 @@ export default class JourneyImportPlugin extends Plugin {
 		this.register(pro.onChange(() => tab.update()));
 		this.addCommand({ id: 'import-zip', name: IMPORT_TEXT.title, callback: () => this.openImport() });
 		this.app.workspace.onLayoutReady(() => {
+			if (this.unloaded || this.pro !== pro) return;
 			void pro.refresh();
 			this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
 		});
 	}
 	onunload(): void {
+		this.unloaded = true;
+		this.pro = null;
 		for (const modal of this.modals) modal.close();
 		this.modals.clear();
 		resetPro();

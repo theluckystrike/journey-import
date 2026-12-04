@@ -10,6 +10,7 @@ export class JourneyImportModal extends Modal {
 	private name: string;
 	private stop: (() => void) | null = null;
 	private writing = false;
+	private closed = false;
 	private message = '';
 	/** True after a free user typed in the pattern field and saw the Pro notice, so the notice shows once for each window. */
 	private patternNoticeShown = false;
@@ -20,12 +21,19 @@ export class JourneyImportModal extends Modal {
 		if (bytes) this.archive = plugin.parseZip(bytes);
 	}
 	onOpen(): void {
+		this.closed = false;
 		this.setTitle(IMPORT_TEXT.title);
 		this.modalEl.addClass('journey-import-modal');
-		this.stop = onProChange(() => { if (!this.writing) this.draw(); });
+		this.stop = onProChange(() => { if (!this.writing && !this.closed) this.draw(); });
 		this.draw();
 	}
-	onClose(): void { this.stop?.(); this.contentEl.empty(); this.plugin.closeImport(this); }
+	onClose(): void {
+		this.closed = true;
+		this.stop?.();
+		this.stop = null;
+		this.contentEl.empty();
+		this.plugin.closeImport(this);
+	}
 	private draw(): void {
 		const el = this.contentEl;
 		el.empty();
@@ -37,12 +45,18 @@ export class JourneyImportModal extends Modal {
 			if (!file) return;
 			if (file.size > 128 * 1024 * 1024) { new Notice(IMPORT_TEXT.tooLarge); return; }
 			void file.arrayBuffer().then((bytes) => {
+				if (this.closed) return;
 				this.archive = this.plugin.parseZip(new Uint8Array(bytes));
 				this.name = file.name;
 				this.message = '';
 				if (!this.archive.entries.length) new Notice(IMPORT_TEXT.empty);
 				this.draw();
-			}).catch((error: unknown) => { this.archive = null; this.message = error instanceof Error ? error.message : String(error); this.draw(); });
+			}).catch((error: unknown) => {
+				if (this.closed) return;
+				this.archive = null;
+				this.message = error instanceof Error ? error.message : String(error);
+				this.draw();
+			});
 		});
 		new Setting(el).setName('Note folder').addText((c) => c.setValue(this.options.folder).onChange((v) => { this.options.folder = v; this.updatePreview(); }));
 		new Setting(el).setName('Attachments folder').addText((c) => c.setValue(this.options.attachments).onChange((v) => { this.options.attachments = v; this.updatePreview(); }));
@@ -73,7 +87,7 @@ export class JourneyImportModal extends Modal {
 				this.archive = null;
 				this.message = `Imported ${result.notes} entries and ${result.attachments} photos. Open the note folder to review them.`;
 			} catch (error) { this.message = error instanceof Error ? error.message : String(error); new Notice(this.message); }
-			finally { this.writing = false; this.draw(); }
+			finally { this.writing = false; if (!this.closed) this.draw(); }
 		}));
 		this.updatePreview();
 	}

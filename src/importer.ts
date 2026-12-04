@@ -93,17 +93,18 @@ export function textHtml(text: string): string {
 
 /** Remove active HTML and images. Photos come only from the archive attachment list. */
 export function convertBody(text: string, type: string): string {
+	const normalized = text.replace(/\r\n?/g, '\n');
 	if (type === 'markdown') {
 		// Remove tags only. Autolinks such as <https://example.com> and text such as 1 < 2 > 0 stay.
-		return text.replace(/<(script|style|iframe|object|video|audio)[\s\S]*?<\/\1\s*>/gi, '')
+		return normalized.replace(/<(script|style|iframe|object|video|audio)[\s\S]*?<\/\1\s*>/gi, '')
 			.replace(/<!--[\s\S]*?-->/g, '')
 			.replace(TAG, '')
 			.replace(/!\[[^\]]*\]\([^\n]*?\)/g, '')
 			.replace(/!\[[^\]]*\](?:\[[^\]]*\])?/g, '').trim();
 	}
 	// Text without tags is plain text. HTML parsing would join its lines.
-	if (!new RegExp(TAG.source, 'i').test(text)) return convertBody(text, 'markdown');
-	const doc = new DOMParser().parseFromString(textHtml(text), 'text/html');
+	if (!new RegExp(TAG.source, 'i').test(normalized)) return convertBody(normalized, 'markdown');
+	const doc = new DOMParser().parseFromString(textHtml(normalized), 'text/html');
 	doc.querySelectorAll('script,style,iframe,object,embed,img,video,audio,source,link,meta').forEach((el) => el.remove());
 	// htmlToMarkdown writes text such as &lt;img&gt; as a raw tag. Mark it outside code, then write it as &lt;.
 	const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
@@ -116,7 +117,8 @@ export function convertBody(text: string, type: string): string {
 export function parseEntry(value: unknown, source: string, warnings: string[]): JourneyEntry | null {
 	const raw = record(value);
 	if (!raw || typeof raw.date_journal !== 'number' || typeof raw.text !== 'string') return null;
-	let timezone = typeof raw.timezone === 'string' && raw.timezone ? raw.timezone : 'UTC';
+	const rawTimezone = typeof raw.timezone === 'string' ? raw.timezone.trim() : '';
+	let timezone = rawTimezone || 'UTC';
 	let stamp: ReturnType<typeof entryDate>;
 	try { stamp = entryDate(raw.date_journal, timezone); }
 	catch {
@@ -125,9 +127,12 @@ export function parseEntry(value: unknown, source: string, warnings: string[]): 
 		warnings.push(`${source}: unknown timezone; used UTC.`);
 		timezone = 'UTC';
 	}
-	const id = typeof raw.id === 'string' && raw.id ? raw.id : source.replace(/\.json$/i, '');
+	const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : source.replace(/\.json$/i, '');
 	const properties: Record<string, unknown> = { date: stamp.date, timezone, journey_id: id };
-	if (Array.isArray(raw.tags)) properties.tags = raw.tags.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.replace(/^#/, '').trim());
+	if (Array.isArray(raw.tags)) {
+		const tags = raw.tags.filter((t): t is string => typeof t === 'string').map((t) => t.replace(/^#+/, '').trim()).filter(Boolean);
+		if (tags.length) properties.tags = tags;
+	}
 	if (typeof raw.mood === 'number' && Number.isFinite(raw.mood) && Math.abs(raw.mood) <= 100) properties.mood = raw.mood;
 	if (typeof raw.lat === 'number' && typeof raw.lon === 'number' && Number.isFinite(raw.lat) && Number.isFinite(raw.lon) && Math.abs(raw.lat) <= 90 && Math.abs(raw.lon) <= 180) {
 		properties.location = [raw.lat, raw.lon];
@@ -167,7 +172,7 @@ export function readArchive(files: Record<string, Uint8Array>): Archive {
 	for (const name of Object.keys(files).sort()) {
 		if (!/\.json$/i.test(name)) continue;
 		try {
-			const parsed = parseEntry(JSON.parse(strFromU8(files[name]!)) as unknown, name, warnings);
+			const parsed = parseEntry(JSON.parse(strFromU8(files[name]!).replace(/^\uFEFF/, '')) as unknown, name, warnings);
 			if (parsed) entries.push(parsed);
 		} catch { warnings.push(`Skipped ${name}: invalid JSON or entry text.`); }
 	}
@@ -207,8 +212,10 @@ export function planImport(archive: Archive, options: ImportOptions, existing: s
 	for (const entry of archive.entries) {
 		const embeds: string[] = [];
 		for (const photo of entry.photos) {
-			const direct = archive.files[photo] ? photo : undefined;
-			const matches = byName.get(photo.split('/').pop()!) ?? [];
+			const normalizedPhoto = photo.trim().replace(/\\/g, '/');
+			if (!normalizedPhoto) continue;
+			const direct = archive.files[normalizedPhoto] ? normalizedPhoto : undefined;
+			const matches = byName.get(normalizedPhoto.split('/').pop()!) ?? [];
 			const source = direct ?? (matches.length === 1 ? matches[0] : undefined);
 			if (!source || !PHOTO.test(source)) { warnings.push(`${entry.id}: missing or ambiguous photo ${photo}.`); continue; }
 			let path = resolvedPhotos.get(source);
